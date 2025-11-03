@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { twilioStatusCallbackSchema } from '@/lib/validations';
-import { CallStatus } from '@prisma/client';
+import { CallStatus, Prisma } from '@prisma/client';
 
 /**
  * POST /api/webhooks/twilio/status
@@ -31,7 +31,12 @@ export async function POST(request: NextRequest) {
     const status = mapTwilioStatus(validatedData.CallStatus);
 
     // Prepare update data
-    const updateData: any = {
+    const updateData: {
+      status: CallStatus;
+      answeredAt?: Date;
+      hungUpAt?: Date;
+      totalDuration?: number;
+    } = {
       status,
     };
 
@@ -53,14 +58,18 @@ export async function POST(request: NextRequest) {
     });
 
     // Log event
+    const eventData: Prisma.InputJsonObject = {
+      status: validatedData.CallStatus,
+      twilioData: Object.fromEntries(
+        Object.entries(data).map(([k, v]) => [k, String(v)])
+      ),
+    };
+
     await prisma.amdEvent.create({
       data: {
         callId: call.id,
         eventType: 'status_update',
-        eventData: {
-          status: validatedData.CallStatus,
-          twilioData: data,
-        },
+        eventData,
         timestamp: now,
       },
     });

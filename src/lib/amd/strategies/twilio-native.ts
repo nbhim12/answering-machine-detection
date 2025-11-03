@@ -68,7 +68,7 @@ export class TwilioNativeDetector extends BaseAmdDetector {
 
     await this.emitEvent({
       eventType: 'detection_complete',
-      eventData: result,
+      eventData: result as unknown as Record<string, unknown>,
       confidence: result.confidence,
       latencyMs: result.latencyMs,
     });

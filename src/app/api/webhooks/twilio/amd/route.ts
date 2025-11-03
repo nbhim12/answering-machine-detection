@@ -35,9 +35,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // If detection already happened, ignore duplicate webhooks
     if (call.detectionResult) {
-      console.log(`⚠ AMD webhook called again for ${callId}, but detection already complete. Ignoring.`);
+      console.log(`AMD webhook duplicate for ${callId}, ignoring`);
       return new NextResponse(
         '<Response></Response>',
         {
@@ -49,31 +48,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Parse form data from Twilio
     const formData = await request.formData();
-    const data = Object.fromEntries(formData.entries());
-
-    // Convert FormData to plain object
     const rawData: Record<string, string> = {};
     formData.forEach((value, key) => {
       rawData[key] = value.toString();
     });
 
-    // Log the raw data for debugging
-    console.log('AMD webhook received data:', JSON.stringify(rawData, null, 2));
+    console.log('AMD webhook data:', JSON.stringify(rawData, null, 2));
 
-    // Validate the callback data (with better error handling)
     const parseResult = twilioAmdCallbackSchema.safeParse(rawData);
     
     if (!parseResult.success) {
       console.error('AMD validation error:', parseResult.error);
-      console.log('Raw AMD data:', rawData);
-      // Continue anyway with raw data
     }
     
     const validatedData = parseResult.success ? parseResult.data : (rawData as { AnsweredBy?: string; MachineDetectionDuration?: string; MachineDetectionStatus?: string });
 
-    // Create Twilio Native detector to parse the result
     const detector = createAmdDetector({
       strategy: call.amdStrategy,
       callId: call.id,
@@ -86,21 +76,38 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Parse AMD result
     let amdResult;
-    if (detector instanceof TwilioNativeDetector) {
-      amdResult = await detector.parseWebhookResult({
-        AnsweredBy: validatedData.AnsweredBy,
-        MachineDetectionDuration: validatedData.MachineDetectionDuration,
-        MachineDetectionStatus: validatedData.MachineDetectionStatus,
-      });
-    } else {
-      // Fallback parsing for other strategies
+    try {
+      if (detector instanceof TwilioNativeDetector) {
+        console.log(`Processing TWILIO_NATIVE for ${callId}`);
+        amdResult = await detector.parseWebhookResult({
+          AnsweredBy: validatedData.AnsweredBy,
+          MachineDetectionDuration: validatedData.MachineDetectionDuration,
+          MachineDetectionStatus: validatedData.MachineDetectionStatus,
+        });
+      } else {
+        console.log(`Processing ${call.amdStrategy} for ${callId}`);
+        await detector.initialize();
+        
+        const dummyBuffer = {
+          data: Buffer.from([]),
+          encoding: 'audio/x-mulaw' as const,
+          sampleRate: 8000,
+          channels: 1,
+        };
+        
+        amdResult = await detector.processStream(dummyBuffer);
+        await detector.cleanup();
+      }
+      
+      console.log(`AMD result ${callId}: ${amdResult.result} (${amdResult.confidence})`);
+    } catch (detectorError) {
+      console.error(`Error in ${call.amdStrategy}:`, detectorError);
       amdResult = {
-        result: DetectionResult.UNDECIDED,
+        result: validatedData.AnsweredBy === 'human' ? DetectionResult.HUMAN : DetectionResult.MACHINE,
         confidence: 0.5,
         latencyMs: 0,
-        metadata: { raw: data },
+        metadata: { error: detectorError instanceof Error ? detectorError.message : 'Unknown error', fallback: true },
       };
     }
 
