@@ -1,0 +1,155 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// User model for Better-Auth integration
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  name          String?
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  sessions Session[]
+  calls    Call[]
+
+  @@map("users")
+}
+
+// Session model for Better-Auth
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  expiresAt DateTime
+  token     String   @unique
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+// Verification model for email verification
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  @@unique([identifier, value])
+  @@map("verifications")
+}
+
+// Call model - stores all outbound call attempts
+model Call {
+  id           String   @id @default(cuid())
+  userId       String
+  targetNumber String
+  twilioSid    String?  @unique
+  
+  // AMD Strategy used
+  amdStrategy  AmdStrategy
+  
+  // Call status
+  status       CallStatus  @default(INITIATED)
+  
+  // AMD Detection result
+  detectionResult DetectionResult?
+  detectionConfidence Float?
+  
+  // Timing metrics
+  dialedAt     DateTime @default(now())
+  answeredAt   DateTime?
+  detectedAt   DateTime?
+  hungUpAt     DateTime?
+  
+  // Duration in seconds
+  ringDuration Int?
+  detectDuration Int?
+  totalDuration Int?
+  
+  // Additional metadata
+  errorMessage String?
+  rawAmdData   Json?    // Store raw AMD response for debugging
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amdEvents    AmdEvent[]
+
+  @@index([userId])
+  @@index([amdStrategy])
+  @@index([status])
+  @@index([detectionResult])
+  @@index([dialedAt])
+  @@map("calls")
+}
+
+// AMD Event - stores real-time events during call processing
+model AmdEvent {
+  id          String   @id @default(cuid())
+  callId      String
+  eventType   String   // e.g., "audio_chunk_received", "model_inference", "detection_complete"
+  eventData   Json?    // Store event-specific data
+  confidence  Float?
+  latencyMs   Int?     // Track processing latency
+  timestamp   DateTime @default(now())
+
+  // Relations
+  call        Call     @relation(fields: [callId], references: [id], onDelete: Cascade)
+
+  @@index([callId])
+  @@index([eventType])
+  @@map("amd_events")
+}
+
+// Enums
+enum AmdStrategy {
+  TWILIO_NATIVE
+  JAMBONZ
+  HUGGINGFACE
+  GEMINI_FLASH
+}
+
+enum CallStatus {
+  INITIATED
+  RINGING
+  ANSWERED
+  IN_PROGRESS
+  DETECTING
+  CONNECTED
+  COMPLETED
+  FAILED
+  NO_ANSWER
+  BUSY
+  CANCELLED
+}
+
+enum DetectionResult {
+  HUMAN
+  MACHINE
+  VOICEMAIL
+  FAX
+  UNDECIDED
+  ERROR
+}
