@@ -77,7 +77,7 @@ export class TwilioNativeDetector extends BaseAmdDetector {
   }
 
   /**
-   * Parse Twilio AMD webhook result
+   * Parse Twilio AMD webhook result (PR #2: Enhanced machine/voicemail detection)
    * Called when receiving StatusCallback from Twilio
    */
   async parseWebhookResult(webhookData: {
@@ -89,50 +89,106 @@ export class TwilioNativeDetector extends BaseAmdDetector {
 
     let result: DetectionResult;
     let confidence: number;
+    const detectionDuration = parseInt(webhookData.MachineDetectionDuration || '0', 10);
 
-    // Map Twilio's AnsweredBy values to our DetectionResult enum
+    // PR #2: Improved mapping with differentiation between machine types
     switch (webhookData.AnsweredBy) {
       case 'human':
         result = DetectionResult.HUMAN;
-        confidence = 0.85; // Twilio Native typically 85% accurate
+        // Higher confidence for longer detection times (more audio analyzed)
+        confidence = detectionDuration > 3000 ? 0.90 : 0.85;
         break;
-      case 'machine_start':
+
       case 'machine_end_beep':
-      case 'machine_end_silence':
-      case 'machine_end_other':
-        result = DetectionResult.MACHINE;
-        confidence = 0.80;
+        // Beep detected = likely voicemail ready to record
+        result = DetectionResult.VOICEMAIL;
+        confidence = 0.92; // Very high confidence - beep is strong indicator
         break;
+
+      case 'machine_end_silence':
+        // Silence after greeting = likely voicemail
+        result = DetectionResult.VOICEMAIL;
+        confidence = 0.85; // High confidence
+        break;
+
+      case 'machine_start':
+        // Detected machine but didn't wait for full greeting
+        result = DetectionResult.MACHINE;
+        confidence = 0.75; // Lower confidence - early detection
+        break;
+
+      case 'machine_end_other':
+        // Machine detected but unclear if voicemail or other
+        result = DetectionResult.MACHINE;
+        confidence = 0.70; // Lower confidence - ambiguous
+        break;
+
       case 'fax':
         result = DetectionResult.FAX;
-        confidence = 0.90;
+        confidence = 0.95; // Very high - fax tones are distinctive
         break;
+
       case 'unknown':
+        // Could not determine - might be poor audio quality
+        result = DetectionResult.UNDECIDED;
+        confidence = 0.40; // Low confidence
+        break;
+
       default:
         result = DetectionResult.UNDECIDED;
         confidence = 0.50;
         break;
     }
 
+    // Adjust confidence based on detection duration
+    // Longer detection = more data = higher confidence (up to +5%)
+    if (detectionDuration > 2000 && result !== DetectionResult.UNDECIDED) {
+      confidence = Math.min(0.98, confidence + 0.05);
+    }
+
     const detectionResult: AmdDetectionResult = {
       result,
       confidence,
-      latencyMs: Date.now() - startTime,
+      latencyMs: detectionDuration || (Date.now() - startTime),
       metadata: {
         answeredBy: webhookData.AnsweredBy,
         detectionDuration: webhookData.MachineDetectionDuration,
         detectionStatus: webhookData.MachineDetectionStatus,
+        isBeepDetected: webhookData.AnsweredBy === 'machine_end_beep',
+        detectionType: this.categorizeDetection(webhookData.AnsweredBy),
       },
     };
 
     await this.emitEvent({
       eventType: 'detection_complete',
-      eventData: detectionResult,
+      eventData: detectionResult as unknown as Record<string, unknown>,
       confidence: detectionResult.confidence,
       latencyMs: detectionResult.latencyMs,
     });
 
     return detectionResult;
+  }
+
+  /**
+   * Categorize detection type for better analytics
+   */
+  private categorizeDetection(answeredBy?: string): string {
+    switch (answeredBy) {
+      case 'machine_end_beep':
+        return 'voicemail_with_beep';
+      case 'machine_end_silence':
+        return 'voicemail_silent';
+      case 'machine_start':
+        return 'machine_early';
+      case 'machine_end_other':
+        return 'machine_ambiguous';
+      case 'fax':
+        return 'fax_machine';
+      case 'human':
+        return 'live_person';
+      default:
+        return 'unknown';
+    }
   }
 
   async cleanup(): Promise<void> {

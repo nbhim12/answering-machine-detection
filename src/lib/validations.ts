@@ -2,7 +2,21 @@ import { z } from 'zod';
 import { AmdStrategy, CallStatus, DetectionResult } from '@prisma/client';
 
 /**
- * Dial request validation schema
+ * PR #2: AMD Configuration Options Schema
+ */
+export const amdConfigOptionsSchema = z.object({
+  leaveVoicemailOnBeep: z.boolean().optional().default(true),
+  detectionTimeout: z.number().min(1000).max(10000).optional().default(5000),
+  confidenceThreshold: z.number().min(0).max(1).optional().default(0.7),
+  voicemailMessage: z.string().optional(),
+  retryOnUndecided: z.boolean().optional().default(false),
+  undecidedBehavior: z.enum(['treat_as_human', 'treat_as_machine', 'hang_up']).optional().default('hang_up'),
+}).optional();
+
+export type AmdConfigOptions = z.infer<typeof amdConfigOptionsSchema>;
+
+/**
+ * Dial request validation schema (PR #2: Enhanced with options)
  */
 export const dialRequestSchema = z.object({
   targetNumber: z
@@ -10,6 +24,7 @@ export const dialRequestSchema = z.object({
     .min(10, 'Phone number must be at least 10 digits')
     .regex(/^\+?[1-9]\d{1,14}$/, 'Invalid phone number format'),
   amdStrategy: z.nativeEnum(AmdStrategy),
+  options: amdConfigOptionsSchema,
 });
 
 export type DialRequest = z.infer<typeof dialRequestSchema>;

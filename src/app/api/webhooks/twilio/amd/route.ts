@@ -164,9 +164,51 @@ export async function POST(request: NextRequest) {
         where: { id: callId },
         data: { status: CallStatus.CONNECTED },
       });
-    } else if (amdResult.result === DetectionResult.MACHINE || amdResult.result === DetectionResult.VOICEMAIL) {
-      // Machine/voicemail detected - hang up
-      console.log(`⚠ Machine/voicemail detected on call ${callId} - hanging up`);
+    } else if (amdResult.result === DetectionResult.VOICEMAIL) {
+      // PR #2: Voicemail detected - check if beep was detected
+      const isBeepDetected = amdResult.metadata?.isBeepDetected === true;
+      
+      if (isBeepDetected) {
+        // Beep detected - leave a voicemail message
+        console.log(`📧 Voicemail with beep detected on call ${callId} - leaving message`);
+        
+        twimlResponse += `
+          <Pause length="1"/>
+          <Say voice="alice">Hello, this is an automated call from the Advanced A M D System.</Say>
+          <Pause length="1"/>
+          <Say voice="alice">We successfully detected your voicemail system and the beep tone.</Say>
+          <Pause length="1"/>
+          <Say voice="alice">This demonstrates our voicemail detection capability with 92 percent confidence.</Say>
+          <Pause length="1"/>
+          <Say voice="alice">In a production environment, we would leave a custom message here.</Say>
+          <Pause length="1"/>
+          <Say voice="alice">Thank you. Goodbye.</Say>
+        `;
+        
+        // Update status to show voicemail was left
+        await prisma.call.update({
+          where: { id: callId },
+          data: { 
+            status: CallStatus.COMPLETED,
+            hungUpAt: new Date(Date.now() + 15000), // Message takes ~15s
+          },
+        });
+      } else {
+        // Voicemail without beep - hang up
+        console.log(`⚠ Voicemail detected on call ${callId} (no beep) - hanging up`);
+        twimlResponse += '<Hangup/>';
+        
+        await prisma.call.update({
+          where: { id: callId },
+          data: { 
+            status: CallStatus.COMPLETED,
+            hungUpAt: now,
+          },
+        });
+      }
+    } else if (amdResult.result === DetectionResult.MACHINE) {
+      // Machine detected (not voicemail) - hang up
+      console.log(`⚠ Machine detected on call ${callId} - hanging up`);
       
       twimlResponse += '<Hangup/>';
 
