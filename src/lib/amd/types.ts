@@ -55,12 +55,38 @@ export interface IAmdDetector {
 }
 
 /**
+ * PR #2: AMD Configuration Options
+ */
+export interface AmdConfigOptions {
+  /** Whether to leave a voicemail message when beep is detected */
+  leaveVoicemailOnBeep?: boolean;
+  
+  /** Maximum detection timeout in milliseconds (default: 5000ms) */
+  detectionTimeout?: number;
+  
+  /** Minimum confidence threshold to accept detection (default: 0.7) */
+  confidenceThreshold?: number;
+  
+  /** Custom voicemail message to leave (if leaveVoicemailOnBeep is true) */
+  voicemailMessage?: string;
+  
+  /** Whether to retry detection on UNDECIDED result (default: false) */
+  retryOnUndecided?: boolean;
+  
+  /** Treat undecided as human (conservative) or machine (aggressive) */
+  undecidedBehavior?: 'treat_as_human' | 'treat_as_machine' | 'hang_up';
+}
+
+/**
  * AMD Detector configuration
  */
 export interface AmdDetectorConfig {
   strategy: AmdStrategy;
   callId: string;
   targetNumber: string;
+  
+  /** PR #2: Configuration options for detection behavior */
+  options?: AmdConfigOptions;
   
   // Strategy-specific configurations
   twilio?: {

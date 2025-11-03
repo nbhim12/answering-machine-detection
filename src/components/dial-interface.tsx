@@ -45,7 +45,6 @@ export function DialInterface({ onCallInitiated }: DialInterfaceProps) {
       }
 
       const formattedNumber = formatPhoneNumber(phoneNumber);
-      console.log(formattedNumber)
 
       // Call API to initiate call
       const response = await fetch('/api/dial', {
