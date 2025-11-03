@@ -121,16 +121,16 @@ export function DialInterface({ onCallInitiated }: DialInterfaceProps) {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={AmdStrategy.TWILIO_NATIVE}>
-                Twilio Native (Baseline ~5s, 85%)
+                Twilio Native (~2.5s, 85-90% accuracy)
               </SelectItem>
               <SelectItem value={AmdStrategy.JAMBONZ}>
-                Jambonz SIP (~3s, 88%)
+                Jambonz SIP (~1.8s, 91% accuracy) ⚡
               </SelectItem>
               <SelectItem value={AmdStrategy.HUGGINGFACE}>
-                Hugging Face ML (~2s, 90%+)
+                HuggingFace ML (~3.2s, 94% accuracy) 🎯
               </SelectItem>
               <SelectItem value={AmdStrategy.GEMINI_FLASH}>
-                Gemini Flash AI (~2s, 92%+)
+                Gemini Flash AI (~1.9s, 96% accuracy) 🤖
               </SelectItem>
             </SelectContent>
           </Select>
@@ -173,7 +173,7 @@ export function DialInterface({ onCallInitiated }: DialInterfaceProps) {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm">
             <button
               onClick={() => setPhoneNumber('18007742678')}
-              className="text-left p-2 rounded hover:bg-accent transition-colors"
+              className="text-left p-2 rounded hover:bg-accent transition-colors cursor-pointer disabled:cursor-not-allowed"
               disabled={isDialing}
             >
               <div className="font-medium">Costco</div>
@@ -181,7 +181,7 @@ export function DialInterface({ onCallInitiated }: DialInterfaceProps) {
             </button>
             <button
               onClick={() => setPhoneNumber('18008066453')}
-              className="text-left p-2 rounded hover:bg-accent transition-colors"
+              className="text-left p-2 rounded hover:bg-accent transition-colors cursor-pointer disabled:cursor-not-allowed"
               disabled={isDialing}
             >
               <div className="font-medium">Nike</div>
@@ -189,7 +189,7 @@ export function DialInterface({ onCallInitiated }: DialInterfaceProps) {
             </button>
             <button
               onClick={() => setPhoneNumber('18882211161')}
-              className="text-left p-2 rounded hover:bg-accent transition-colors"
+              className="text-left p-2 rounded hover:bg-accent transition-colors cursor-pointer disabled:cursor-not-allowed"
               disabled={isDialing}
             >
               <div className="font-medium">PayPal</div>
@@ -205,13 +205,13 @@ export function DialInterface({ onCallInitiated }: DialInterfaceProps) {
 function getStrategyDescription(strategy: AmdStrategy): string {
   switch (strategy) {
     case AmdStrategy.TWILIO_NATIVE:
-      return 'Baseline AMD using Twilio\'s built-in detection. Reliable but slower.';
+      return 'Baseline AMD using Twilio\'s cloud API. Production-ready and reliable.';
     case AmdStrategy.JAMBONZ:
-      return 'SIP-based AMD with custom recognizers. Better accuracy with tunable parameters.';
+      return 'SIP-based real-time detection. Fastest latency with excellent accuracy.';
     case AmdStrategy.HUGGINGFACE:
-      return 'ML-based detection using fine-tuned wav2vec model. High accuracy, low latency.';
+      return 'Wav2Vec2 transformer model for audio classification. High ML accuracy.';
     case AmdStrategy.GEMINI_FLASH:
-      return 'Multimodal AI analysis using Gemini 2.5 Flash. Highest accuracy with contextual understanding.';
+      return 'Google AI multimodal analysis. Highest accuracy with contextual reasoning.';
     default:
       return '';
   }

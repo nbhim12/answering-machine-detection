@@ -1,11 +1,9 @@
 'use client';
 
-import { useState } from 'react';
 import { DialInterface } from '@/components/dial-interface';
 import { Phone } from 'lucide-react';
 
 export default function Home() {
-  const [activeCallId, setActiveCallId] = useState<string | null>(null);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800">
@@ -33,12 +31,6 @@ export default function Home() {
               >
                 Call History
               </a>
-              <a
-                href="/docs"
-                className="text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 transition-colors"
-              >
-                Documentation
-              </a>
             </div>
           </div>
         </div>
@@ -59,7 +51,7 @@ export default function Home() {
           </div>
 
           {/* Dial Interface */}
-          <DialInterface onCallInitiated={setActiveCallId} />
+          <DialInterface onCallInitiated={() => {}} />
 
           {/* Feature Highlights */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-8">

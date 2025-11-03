@@ -29,9 +29,11 @@ const envSchema = z.object({
 
   // Hugging Face
   HUGGINGFACE_API_TOKEN: z.string().optional(),
+  HUGGINGFACE_SERVICE_URL: z.string().url().optional(),
 
   // Gemini
   GEMINI_API_KEY: z.string().optional(),
+  GEMINI_SERVICE_URL: z.string().url().optional(),
 
   // App
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),

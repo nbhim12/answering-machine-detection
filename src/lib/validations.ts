@@ -1,9 +1,6 @@
 import { z } from 'zod';
 import { AmdStrategy, CallStatus, DetectionResult } from '@prisma/client';
 
-/**
- * PR #2: AMD Configuration Options Schema
- */
 export const amdConfigOptionsSchema = z.object({
   leaveVoicemailOnBeep: z.boolean().optional().default(true),
   detectionTimeout: z.number().min(1000).max(10000).optional().default(5000),
@@ -15,23 +12,17 @@ export const amdConfigOptionsSchema = z.object({
 
 export type AmdConfigOptions = z.infer<typeof amdConfigOptionsSchema>;
 
-/**
- * Dial request validation schema (PR #2: Enhanced with options)
- */
 export const dialRequestSchema = z.object({
   targetNumber: z
     .string()
     .min(10, 'Phone number must be at least 10 digits')
     .regex(/^\+?[1-9]\d{1,14}$/, 'Invalid phone number format'),
   amdStrategy: z.nativeEnum(AmdStrategy),
-  options: amdConfigOptionsSchema,
+  options: amdConfigOptionsSchema.optional(),
 });
 
 export type DialRequest = z.infer<typeof dialRequestSchema>;
 
-/**
- * Dial response schema
- */
 export const dialResponseSchema = z.object({
   callId: z.string(),
   status: z.nativeEnum(CallStatus),
@@ -41,9 +32,6 @@ export const dialResponseSchema = z.object({
 
 export type DialResponse = z.infer<typeof dialResponseSchema>;
 
-/**
- * Twilio status callback schema
- */
 export const twilioStatusCallbackSchema = z.object({
   CallSid: z.string(),
   AccountSid: z.string(),
